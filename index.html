@@ -757,6 +757,70 @@
             font-weight: bold;
             text-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
         }
+        
+        /* ========== Phase 5：解謎挑戰 / 禪模式 / 計時 ========== */
+        #puzzle-menu {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(5, 10, 25, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid #00ffff;
+            border-radius: 12px;
+            padding: 26px 34px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.4);
+            max-width: 660px;
+        }
+        
+        #puzzle-menu h2 {
+            color: #00ffff;
+            font-size: 24px;
+            margin-bottom: 6px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+        }
+        
+        #puzzle-menu .pz-sub { font-size: 12px; color: #aabbdd; margin-bottom: 16px; }
+        
+        #puzzle-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .pz-card {
+            background: rgba(10, 18, 40, 0.7);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 10px 6px;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+        
+        .pz-card:hover {
+            border-color: #00ffff;
+            box-shadow: 0 0 16px rgba(0, 255, 255, 0.4);
+            transform: translateY(-2px);
+        }
+        
+        .pz-card.locked { opacity: 0.4; cursor: not-allowed; }
+        .pz-card.locked:hover { transform: none; border-color: rgba(0, 255, 255, 0.3); box-shadow: none; }
+        .pz-card.done { border-color: rgba(102, 255, 153, 0.5); }
+        .pz-card.done:hover { border-color: #66ff99; box-shadow: 0 0 16px rgba(102, 255, 153, 0.4); }
+        
+        .pz-num { font-size: 17px; font-weight: bold; color: #00ffff; text-shadow: 0 0 8px rgba(0, 255, 255, 0.5); }
+        .pz-card.done .pz-num { color: #66ff99; text-shadow: 0 0 8px rgba(102, 255, 153, 0.5); }
+        .pz-name { font-size: 11px; color: #dde5ff; margin: 3px 0; }
+        .pz-goal { font-size: 10px; color: #8899bb; }
+        
+        #puzzle-panel h3 { color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.6); }
+        #puzzle-panel p { font-size: 12px; margin: 4px 0; color: #aabbdd; }
+        #puzzle-panel .pz-queue { font-size: 13px; letter-spacing: 2px; margin-top: 4px; min-height: 18px; font-family: monospace; }
     </style>
 </head>
 <body>
@@ -771,6 +835,13 @@
                 <div class="boss-hp-bar"><div class="boss-hp-fill" id="boss-hp"></div></div>
                 <p id="boss-info">Boss 1/3 · 階段 1</p>
                 <p id="garbage-warning">⚠ 垃圾來襲: <span id="garbage-count">0</span> 行</p>
+            </div>
+            
+            <div class="panel" id="puzzle-panel" style="display:none">
+                <h3 id="puzzle-title">🧩 第 1 關</h3>
+                <p id="puzzle-goal">目標: 消除 0 行</p>
+                <p>剩餘方块: <span class="value" id="puzzle-left">0</span></p>
+                <div class="pz-queue" id="puzzle-queue"></div>
             </div>
             
             <div class="panel">
@@ -791,6 +862,7 @@
                 <p>分數: <span class="value" id="score">0</span><span id="b2b-badge">B2B</span></p>
                 <p>最高分: <span class="value" id="high-score">0</span></p>
                 <p>Combo: <span class="value" id="combo-display">-</span></p>
+                <p id="ta-row" style="display:none">⏱️ 時間: <span class="value" id="ta-time">00:00</span></p>
                 <p>等級: <span class="value" id="level">1</span> · 行數: <span class="value" id="lines">0</span></p>
                 <div class="progress-bar"><div class="progress-fill" id="level-progress"></div></div>
             </div>
@@ -820,11 +892,19 @@
         <p class="hint blink">點擊卡片或按 <span class="highlight">Enter</span> 開始 Classic</p>
     </div>
     
+    <div id="puzzle-menu">
+        <h2>🧩 解謎挑戰</h2>
+        <div class="pz-sub">用指定方块依序消掉目標行數 · 無法 Hold · 失敗可重試</div>
+        <div id="puzzle-grid"></div>
+        <button onclick="returnToMenu()">返回 (Esc)</button>
+    </div>
+    
     <div id="game-over">
         <h2 id="game-over-title">遊戲結束</h2>
         <p>最終分數: <span class="value" id="final-score">0</span></p>
         <p><span id="final-level-label">到達等級:</span> <span class="value" id="final-level">1</span></p>
         <p id="new-record" style="display:none; color:#ffff00;">🏆 新記錄!</p>
+        <button id="puzzle-next-btn" style="display:none" onclick="puzzleNextStage()">下一關</button>
         <button onclick="restartGame()">重新開始</button>
         <button onclick="returnToMenu()">回選單</button>
     </div>
@@ -1071,6 +1151,44 @@
             }
         ];
         
+        // ==================== Phase 5：解謎關卡定義 ====================
+        // layout：key = 列索引（0 頂 … 19 底），字串 '#'=石塊 '.'=空；pieces = 固定出场順序
+        const PUZZLES = [
+            { name: '初次課', goal: 1, pieces: ['I'],
+              layout: { 19: '###....###' } },
+            { name: '雙門', goal: 2, pieces: ['O', 'L'],
+              layout: { 18: '####..####', 19: '####..####' } },
+            { name: 'T 轉角', goal: 1, pieces: ['T', 'J'],
+              layout: { 18: '###...####', 19: '####.#####' } },
+            { name: '階梯', goal: 2, pieces: ['I', 'I', 'O'],
+              layout: { 18: '######....', 19: '######....' } },
+            { name: '三連井', goal: 3, pieces: ['I', 'L'],
+              layout: { 16: '#####.####', 17: '#####.####', 18: '#####.####', 19: '###...####' } },
+            { name: 'S 溝', goal: 2, pieces: ['S', 'S'],
+              layout: { 18: '####..####', 19: '#####.####' } },
+            { name: '四柱', goal: 4, pieces: ['I', 'O'],
+              layout: { 16: '#####.####', 17: '#####.####', 18: '#####.####', 19: '#####.####' } },
+            { name: '三層塔', goal: 3, pieces: ['O', 'I'],
+              layout: { 17: '###....###', 18: '####..####', 19: '####..####' } },
+            { name: 'Z 溝', goal: 2, pieces: ['Z', 'S'],
+              layout: { 18: '#####..###', 19: '#####.####' } },
+            { name: '深井幽谷', goal: 5, pieces: ['I', 'O', 'T', 'L'],
+              layout: { 15: '#####.####', 16: '#####.####', 17: '#####.####', 18: '####..####', 19: '####..####' } },
+            { name: '錯層', goal: 3, pieces: ['J', 'L', 'I'],
+              layout: { 17: '###...####', 18: '###...####', 19: '######....' } },
+            { name: '大結局', goal: 4, pieces: ['I', 'O', 'L', 'J'],
+              layout: { 16: '#####.####', 17: '#####.####', 18: '####..####', 19: '####..####' } }
+        ];
+        
+        function buildPuzzleBoard(layout) {
+            const rows = [];
+            for (let y = 0; y < ROWS; y++) {
+                const s = layout[y] || '..........';
+                rows.push(s.split('').map(ch => (ch === '#' ? '#5a6a8a' : null)));
+            }
+            return rows;
+        }
+        
         // ==================== 遊戲狀態 ====================
         let currentScreen = 'menu';
         let currentMode = 'classic'; // 'classic' | 'boss'
@@ -1108,6 +1226,14 @@
         let incomingGarbage = 0;
         let garbageRiseTimer = 0;
         let bossAttackCounter = 0;
+        
+        // Phase 5 狀態：Time Attack / 禪模式 / 解謎挑戰
+        const TA_TARGET_LINES = 40;
+        let taElapsed = 0;           // TA 累計毫秒（暫停時不累計）
+        let taWinPending = false;
+        let puzzleState = null;      // { idx, goal, queue: [] }
+        let puzzleWinPending = false;
+        let bgmTempoScale = 1;       // 禪模式放慢 BGM 用
         
         // 特效狀態
         let particles = [];
@@ -1424,7 +1550,7 @@
             while (bgmNextTime < ahead) {
                 bgmScheduleStep(bgmNextStep, bgmNextTime);
                 bgmNextStep = (bgmNextStep + 1) % BGM_STEPS;
-                bgmNextTime += BGM_STEP;
+                bgmNextTime += BGM_STEP * bgmTempoScale;
             }
         }
         
@@ -2050,7 +2176,7 @@
             void scoreEl.offsetWidth;
             scoreEl.classList.add('bump');
             
-            if (score > highScore) {
+            if ((currentMode === 'classic' || currentMode === 'boss') && score > highScore) {
                 highScore = score;
                 localStorage.setItem('tetrisHighScore', highScore);
                 document.getElementById('high-score').textContent = highScore;
@@ -2060,7 +2186,31 @@
         function updateLines(linesCleared) {
             lines += linesCleared;
             document.getElementById('lines').textContent = lines;
-            document.getElementById('level-progress').style.width = (lines % 10) * 10 + '%';
+            
+            // 禪模式：無等級加速，進度條純装饰
+            if (currentMode === 'zen') {
+                document.getElementById('level-progress').style.width = (lines % 10) * 10 + '%';
+                return;
+            }
+            
+            // 解謎：進度條 = 目標完成度，達標後由主循環觸發勝利
+            if (currentMode === 'puzzle') {
+                if (puzzleState) {
+                    document.getElementById('level-progress').style.width =
+                        Math.min(100, lines / puzzleState.goal * 100) + '%';
+                    if (lines >= puzzleState.goal) puzzleWinPending = true;
+                }
+                updatePuzzleUI();
+                return;
+            }
+            
+            // Time Attack：進度條 = 40 行目標
+            if (currentMode === 'timeattack') {
+                document.getElementById('level-progress').style.width =
+                    Math.min(100, lines / TA_TARGET_LINES * 100) + '%';
+            } else {
+                document.getElementById('level-progress').style.width = (lines % 10) * 10 + '%';
+            }
             
             const newLevel = Math.floor(lines / 10) + 1;
             if (newLevel !== level) {
@@ -2070,6 +2220,8 @@
                 addFloatingText('LEVEL UP!', canvas.width / 2, canvas.height * 0.5, '#00ff88', 26);
                 playLevelUpSound();
             }
+            
+            if (currentMode === 'timeattack' && lines >= TA_TARGET_LINES) taWinPending = true;
         }
         
         // ==================== Boss 模式邏輯 ====================
@@ -2387,14 +2539,24 @@
         }
         
         function spawnPiece() {
-            if (nextPieces.length < 3) {
-                for (let i = 0; i < 3 - nextPieces.length; i++) {
-                    nextPieces.push(getNextPieceType());
+            let type;
+            if (currentMode === 'puzzle') {
+                // 解謎模式：固定出場順序，不用 7-bag
+                if (!puzzleState || puzzleState.queue.length === 0) {
+                    puzzleFail('方块用完了');
+                    return;
                 }
+                type = puzzleState.queue.shift();
+                nextPieces = puzzleState.queue.slice(0, 3);
+            } else {
+                if (nextPieces.length < 3) {
+                    for (let i = 0; i < 3 - nextPieces.length; i++) {
+                        nextPieces.push(getNextPieceType());
+                    }
+                }
+                type = nextPieces.shift();
+                nextPieces.push(getNextPieceType());
             }
-            
-            const type = nextPieces.shift();
-            nextPieces.push(getNextPieceType());
             
             currentPiece = createPiece(type);
             canHold = true;
@@ -2402,13 +2564,24 @@
             lastKickIndex = -1;
             
             if (collide(board, currentPiece)) {
-                gameOver();
+                if (currentMode === 'zen') {
+                    zenTideReset(type);
+                } else if (currentMode === 'puzzle') {
+                    puzzleFail('棋盤溢出');
+                } else {
+                    gameOver();
+                }
             }
             
+            if (currentMode === 'puzzle') updatePuzzleUI();
             drawNextPiece();
         }
         
         function holdCurrentPiece() {
+            if (currentMode === 'puzzle') {
+                addFloatingText('🧩 解謎模式無法 Hold', canvas.width / 2, canvas.height * 0.5, '#ffd700', 14);
+                return;
+            }
             if (!canHold) return;
             
             playRotateSound();
@@ -2979,7 +3152,7 @@
         
         function hideAllGameUI() {
             ['mode-menu', 'game-container', 'versus-container', 'game-over', 'paused',
-             'versus-setup', 'versus-keys-panel', 'versus-result'].forEach(id => {
+             'versus-setup', 'versus-keys-panel', 'versus-result', 'puzzle-menu', 'puzzle-panel'].forEach(id => {
                 document.getElementById(id).style.display = 'none';
             });
         }
@@ -4305,6 +4478,172 @@
             });
         }
         
+        // ==================== Phase 5：Time Attack / 禪模式 / 解謎挑戰 ====================
+        
+        // ---- Time Attack：40 行衝刺 ----
+        function startTimeAttack() {
+            startGame();
+            currentMode = 'timeattack';
+            taElapsed = 0;
+            taWinPending = false;
+            document.getElementById('ta-row').style.display = 'block';
+            document.getElementById('ta-time').textContent = '00:00';
+            document.getElementById('level-progress').style.width = '0%';
+            addFloatingText('⏱️ 衝刺 ' + TA_TARGET_LINES + ' 行 — Go!', canvas.width / 2, canvas.height * 0.4, '#00ffff', 20);
+        }
+        
+        function timeAttackWin() {
+            if (isGameOver) return;
+            isGameOver = true;
+            taWinPending = false;
+            playBossVictorySound();
+            addFloatingText('🏆 ' + TA_TARGET_LINES + ' 行完成!', canvas.width / 2, canvas.height * 0.4, '#ffd700', 24);
+            
+            const t = Math.round(taElapsed);
+            const prevBest = parseInt(localStorage.getItem('tetrisTimeAttackBest')) || 0;
+            const isRecord = (prevBest === 0 || t < prevBest);
+            if (isRecord) localStorage.setItem('tetrisTimeAttackBest', String(t));
+            
+            document.getElementById('game-over-title').textContent = '🏆 衝刺完成!';
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-level-label').textContent = '完成時間:';
+            document.getElementById('final-level').textContent = formatTime(t);
+            document.getElementById('new-record').style.display = isRecord ? 'block' : 'none';
+            document.getElementById('puzzle-next-btn').style.display = 'none';
+            document.getElementById('game-over').style.display = 'block';
+        }
+        
+        // ---- 禪模式：無壓放鬆，不會結束 ----
+        function startZen() {
+            startGame();
+            currentMode = 'zen';
+            dropInterval = 800;               // 固定慢速，不加速
+            bgmTempoScale = 0.62;             // BGM 放慢（約 87 BPM）
+            document.getElementById('ta-row').style.display = 'none';
+            document.getElementById('level').textContent = '∞';
+            addFloatingText('🧘 禪模式 — 不趕、不輸，慢慢來', canvas.width / 2, canvas.height * 0.4, '#66ccff', 17);
+        }
+        
+        // 禪模式「頂溢」：潮水退去、棋盤清空、同一块重新來（不結束遊戲）
+        function zenTideReset(type) {
+            addFloatingText('🌊 潮退去了 — 深呼吸，再來', canvas.width / 2, canvas.height * 0.45, '#66ccff', 16);
+            playLineClearSound();
+            initBoard();
+            currentPiece = createPiece(type);
+            lastActionWasRotation = false;
+            lastKickIndex = -1;
+        }
+        
+        // ---- 解謎挑戰：12 關 ----
+        function loadPuzzleProgress() {
+            const v = parseInt(localStorage.getItem('tetrisPuzzleProgress'));
+            return isNaN(v) ? 0 : Math.max(0, Math.min(PUZZLES.length, v));
+        }
+        
+        function showPuzzleMenu() {
+            currentScreen = 'puzzleMenu';
+            hideAllGameUI();
+            document.getElementById('puzzle-menu').style.display = 'block';
+            renderPuzzleGrid();
+            fitToScreen();
+        }
+        
+        function renderPuzzleGrid() {
+            const grid = document.getElementById('puzzle-grid');
+            grid.innerHTML = '';
+            const progress = loadPuzzleProgress();
+            PUZZLES.forEach((pz, idx) => {
+                const cleared = idx < progress;
+                const unlocked = idx <= progress;
+                const card = document.createElement('div');
+                card.className = 'pz-card' + (cleared ? ' done' : '') + (unlocked ? '' : ' locked');
+                card.innerHTML =
+                    '<div class="pz-num">' + (idx + 1) + (cleared ? ' ✅' : (unlocked ? '' : ' 🔒')) + '</div>' +
+                    '<div class="pz-name">' + pz.name + '</div>' +
+                    '<div class="pz-goal">消 ' + pz.goal + ' 行 · ' + pz.pieces.length + ' 块</div>';
+                if (unlocked) card.addEventListener('click', () => startPuzzle(idx));
+                grid.appendChild(card);
+            });
+        }
+        
+        function startPuzzle(idx) {
+            const pz = PUZZLES[idx];
+            if (!pz) return;
+            document.getElementById('puzzle-menu').style.display = 'none';
+            startGame();
+            currentMode = 'puzzle';
+            puzzleState = { idx: idx, goal: pz.goal, queue: pz.pieces.slice() };
+            puzzleWinPending = false;
+            board = buildPuzzleBoard(pz.layout);
+            dropInterval = 600;
+            dropCounter = 0;
+            document.getElementById('ta-row').style.display = 'none';
+            document.getElementById('level').textContent = '∞';
+            document.getElementById('puzzle-panel').style.display = 'block';
+            updatePuzzleUI();
+            spawnPiece();
+            drawNextPiece();
+            drawHoldPiece();
+            addFloatingText('🧩 第 ' + (idx + 1) + ' 關 — ' + pz.name, canvas.width / 2, canvas.height * 0.35, '#ffd700', 18);
+            fitToScreen();
+        }
+        
+        function updatePuzzleUI() {
+            if (!puzzleState) return;
+            const pz = PUZZLES[puzzleState.idx];
+            document.getElementById('puzzle-title').textContent = '🧩 第 ' + (puzzleState.idx + 1) + ' 關 · ' + pz.name;
+            document.getElementById('puzzle-goal').textContent =
+                '目標: 消 ' + puzzleState.goal + ' 行 (' + Math.min(lines, puzzleState.goal) + '/' + puzzleState.goal + ')';
+            document.getElementById('puzzle-left').textContent = puzzleState.queue.length;
+            document.getElementById('puzzle-queue').innerHTML = puzzleState.queue.length
+                ? 'Next: ' + puzzleState.queue.map(t =>
+                    '<span style="color:' + TETROMINOS[t].color + '">' + t + '</span>').join(' ')
+                : '—';
+        }
+        
+        function puzzleWin() {
+            if (isGameOver) return;
+            isGameOver = true;
+            puzzleWinPending = false;
+            playBossVictorySound();
+            addFloatingText('✅ 過關!', canvas.width / 2, canvas.height * 0.4, '#66ff99', 26);
+            
+            const idx = puzzleState.idx;
+            const prog = loadPuzzleProgress();
+            if (idx + 1 > prog) localStorage.setItem('tetrisPuzzleProgress', String(idx + 1));
+            
+            const isLast = (idx + 1 >= PUZZLES.length);
+            document.getElementById('game-over-title').textContent =
+                isLast ? '🎉 全部破關!' : '✅ 第 ' + (idx + 1) + ' 關完成!';
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-level-label').textContent = '消除行數:';
+            document.getElementById('final-level').textContent = lines;
+            document.getElementById('new-record').style.display = 'none';
+            document.getElementById('puzzle-next-btn').style.display = isLast ? 'none' : 'inline-block';
+            document.getElementById('game-over').style.display = 'block';
+        }
+        
+        function puzzleFail(reason) {
+            if (isGameOver) return;
+            isGameOver = true;
+            puzzleWinPending = false;
+            playGameOverSound();
+            document.getElementById('game-over-title').textContent = '❌ 挑戰失敗';
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-level-label').textContent = '原因:';
+            document.getElementById('final-level').textContent = reason || '未達目標';
+            document.getElementById('new-record').style.display = 'none';
+            document.getElementById('puzzle-next-btn').style.display = 'none';
+            document.getElementById('game-over').style.display = 'block';
+        }
+        
+        function puzzleNextStage() {
+            document.getElementById('game-over').style.display = 'none';
+            if (puzzleState && puzzleState.idx + 1 < PUZZLES.length) {
+                startPuzzle(puzzleState.idx + 1);
+            }
+        }
+        
         // ==================== 遊戲主循環 ====================
         function update(time = 0) {
             // 雙人對戰分支
@@ -4313,6 +4652,13 @@
                 lastTime = time;
                 versusUpdate(vsDelta);
                 gameLoop = requestAnimationFrame(update);
+                return;
+            }
+            
+            // 非遊戲畫面（選單/設定/結果等）：主循環待命，不跑 classic 邏輯
+            //（防範殘留的 rAF 回呼在 currentPiece=null 時誤入掉落分支）
+            if (currentScreen !== 'game') {
+                gameLoop = null;
                 return;
             }
             
@@ -4331,6 +4677,12 @@
             
             if (perfectClearFlash > 0) perfectClearFlash -= deltaTime;
             
+            // Time Attack：計時（暫停/結束時不累計）
+            if (currentMode === 'timeattack') {
+                taElapsed += deltaTime;
+                document.getElementById('ta-time').textContent = formatTime(taElapsed);
+            }
+            
             // Boss 邏輯
             if (currentMode === 'boss') {
                 updateBossLogic(deltaTime);
@@ -4343,7 +4695,13 @@
                 if (clearAnimTimer <= 0) {
                     removeClearingRows();
                     clearingRows = [];
-                    if (!bossBusy) spawnPiece();
+                    if (taWinPending) {
+                        timeAttackWin();
+                    } else if (puzzleWinPending) {
+                        puzzleWin();
+                    } else if (!bossBusy) {
+                        spawnPiece();
+                    }
                 }
             } else if (!bossBusy) {
                 dropCounter += deltaTime;
@@ -4364,9 +4722,9 @@
             { id: 'classic', name: 'Classic', icon: '🎮', desc: '經典計分 + 進階系統\nT-Spin / Combo / B2B', available: true },
             { id: 'boss', name: 'Boss Rush', icon: '👾', desc: '三王連戰\n垃圾行對攻', available: true },
             { id: 'versus', name: '雙人對戰', icon: '⚔️', desc: '本地對戰\n垃圾行攻擊', available: true },
-            { id: 'timeattack', name: 'Time Attack', icon: '⏱️', desc: '40 行衝刺 · Phase 5', available: false },
-            { id: 'zen', name: '禪模式', icon: '🧘', desc: '無壓放鬆 · Phase 5', available: false },
-            { id: 'puzzle', name: '解謎挑戰', icon: '🧩', desc: '12 關解謎 · Phase 5', available: false }
+            { id: 'timeattack', name: 'Time Attack', icon: '⏱️', desc: '40 行衝刺\n與時間賽跑', available: true },
+            { id: 'zen', name: '禪模式', icon: '🧘', desc: '無壓放鬆\n不會結束，潮水會重來', available: true },
+            { id: 'puzzle', name: '解謎挑戰', icon: '🧩', desc: '12 關解謎\n指定方块過關', available: true }
         ];
         
         function renderModeMenu() {
@@ -4386,6 +4744,16 @@
                     if (bestTime > 0) {
                         bestHtml = '<div class="mode-best">🏆 最佳: ' + formatTime(bestTime) + '</div>';
                     }
+                }
+                if (mode.id === 'timeattack') {
+                    const bestTa = parseInt(localStorage.getItem('tetrisTimeAttackBest')) || 0;
+                    if (bestTa > 0) {
+                        bestHtml = '<div class="mode-best">🏆 最佳: ' + formatTime(bestTa) + '</div>';
+                    }
+                }
+                if (mode.id === 'puzzle') {
+                    const prog = loadPuzzleProgress();
+                    bestHtml = '<div class="mode-best">🧩 進度: ' + prog + '/' + PUZZLES.length + '</div>';
                 }
                 if (mode.id === 'versus') {
                     const t = getVersusTally();
@@ -4424,6 +4792,14 @@
                 startBossMode();
             } else if (modeId === 'versus') {
                 showVersusSetup();
+            } else if (modeId === 'timeattack') {
+                document.getElementById('mode-menu').style.display = 'none';
+                startTimeAttack();
+            } else if (modeId === 'zen') {
+                document.getElementById('mode-menu').style.display = 'none';
+                startZen();
+            } else if (modeId === 'puzzle') {
+                showPuzzleMenu();
             }
         }
         
@@ -4449,6 +4825,10 @@
             netRematchMe = false;
             netRematchOpp = false;
             netOppLeft = false;
+            puzzleState = null;
+            puzzleWinPending = false;
+            taWinPending = false;
+            bgmTempoScale = 1;
             
             if (gameLoop) {
                 cancelAnimationFrame(gameLoop);
@@ -4483,6 +4863,11 @@
             
             if (currentScreen === 'menu') {
                 if (e.key === 'Enter') startMode('classic');
+                return;
+            }
+            
+            if (currentScreen === 'puzzleMenu') {
+                if (e.key === 'Escape') returnToMenu();
                 return;
             }
             
@@ -4580,6 +4965,11 @@
             incomingGarbage = 0;
             garbageRiseTimer = 0;
             bossAttackCounter = 0;
+            taElapsed = 0;
+            taWinPending = false;
+            puzzleState = null;
+            puzzleWinPending = false;
+            bgmTempoScale = 1;
             
             comboCount = -1;
             b2bActive = false;
@@ -4591,6 +4981,9 @@
             document.getElementById('lines').textContent = lines;
             document.getElementById('high-score').textContent = highScore;
             document.getElementById('level-progress').style.width = '0%';
+            document.getElementById('ta-row').style.display = 'none';
+            document.getElementById('puzzle-panel').style.display = 'none';
+            document.getElementById('puzzle-next-btn').style.display = 'none';
             updateComboDisplay();
             updateB2BBadge();
             updateGarbageWarning();
@@ -4611,14 +5004,23 @@
             
             if (currentMode === 'boss') {
                 document.getElementById('game-over-title').textContent = '💀 敗給 ' + (bossState ? BOSSES[bossState.index].name : 'Boss');
+            } else if (currentMode === 'timeattack') {
+                document.getElementById('game-over-title').textContent = '⏱️ 衝刺失敗';
             } else {
                 document.getElementById('game-over-title').textContent = '遊戲結束';
             }
             
             document.getElementById('final-score').textContent = score;
-            document.getElementById('final-level-label').textContent = '到達等級:';
-            document.getElementById('final-level').textContent = level;
-            document.getElementById('new-record').style.display = (score > prevHighScore) ? 'block' : 'none';
+            if (currentMode === 'timeattack') {
+                document.getElementById('final-level-label').textContent = '到達行數:';
+                document.getElementById('final-level').textContent = lines + ' / ' + TA_TARGET_LINES;
+            } else {
+                document.getElementById('final-level-label').textContent = '到達等級:';
+                document.getElementById('final-level').textContent = level;
+            }
+            const recMode = (currentMode === 'classic' || currentMode === 'boss');
+            document.getElementById('new-record').style.display = (recMode && score > prevHighScore) ? 'block' : 'none';
+            document.getElementById('puzzle-next-btn').style.display = 'none';
             document.getElementById('game-over').style.display = 'block';
         }
         
@@ -4650,6 +5052,12 @@
             }
             if (currentMode === 'boss') {
                 startBossMode();
+            } else if (currentMode === 'timeattack') {
+                startTimeAttack();
+            } else if (currentMode === 'zen') {
+                startZen();
+            } else if (currentMode === 'puzzle' && puzzleState) {
+                startPuzzle(puzzleState.idx);
             } else {
                 startGame();
             }
